@@ -71,6 +71,7 @@ unsigned short CvRandom::get(unsigned short usNum, const TCHAR* pszLog)
 	m_ulRandomSeed = ((RANDOM_A * m_ulRandomSeed) + RANDOM_C);
 
 	unsigned short us = ((unsigned short)((((m_ulRandomSeed >> RANDOM_SHIFT) & MAX_UNSIGNED_SHORT) * ((unsigned long)usNum)) / (MAX_UNSIGNED_SHORT + 1)));
+	MNAI_RELEASE_TRACE_RANDOM(this, usNum, us, m_ulRandomSeed);
 
 	return us;
 }

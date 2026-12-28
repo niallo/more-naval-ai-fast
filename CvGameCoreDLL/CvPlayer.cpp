@@ -4787,6 +4787,7 @@ void CvPlayer::doTurnUnits()
 	int iLoop;
 
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_PLAYER_UNITS_PRE);
 		MNAI_PROFILE_PLAYER_TURN("CvPlayer::doTurnUnits::AI_doTurnUnitsPre");
 		AI_doTurnUnitsPre();
 	}
@@ -4795,6 +4796,7 @@ void CvPlayer::doTurnUnits()
 	CvUnit* pLoopUnit;
     int iSpell = GC.defines.iSPECIALUNIT_SPELL;
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_PLAYER_UNITS_SPELL_CLEANUP);
 		MNAI_PROFILE_PLAYER_TURN("CvPlayer::doTurnUnits::kill_spell_units");
 		for (int iI = 0; iI < MAX_PLAYERS; iI++)
 		{
@@ -4815,6 +4817,7 @@ void CvPlayer::doTurnUnits()
 //FfH: End Add
 
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_PLAYER_UNITS_DELAYED_DEATH);
 		MNAI_PROFILE_PLAYER_TURN("CvPlayer::doTurnUnits::delayed_death");
 		for(pLoopSelectionGroup = firstSelectionGroup(&iLoop); pLoopSelectionGroup != NULL; pLoopSelectionGroup = nextSelectionGroup(&iLoop))
 		{
@@ -4823,6 +4826,7 @@ void CvPlayer::doTurnUnits()
 	}
 
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_PLAYER_UNITS_GROUP_TURNS);
 		MNAI_PROFILE_PLAYER_TURN("CvPlayer::doTurnUnits::selection_group_turns");
 		for (int iPass = 0; iPass < 4; iPass++)
 		{
@@ -4867,17 +4871,21 @@ void CvPlayer::doTurnUnits()
 		}
 	}
 
-	if (getID() == GC.getGameINLINE().getActivePlayer())
 	{
-		gDLL->getFAStarIFace()->ForceReset(&GC.getInterfacePathFinder());
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_PLAYER_UNITS_UI);
+		if (getID() == GC.getGameINLINE().getActivePlayer())
+		{
+			gDLL->getFAStarIFace()->ForceReset(&GC.getInterfacePathFinder());
 
-		gDLL->getInterfaceIFace()->setDirty(Waypoints_DIRTY_BIT, true);
-		gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+			gDLL->getInterfaceIFace()->setDirty(Waypoints_DIRTY_BIT, true);
+			gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+		}
+
+		gDLL->getInterfaceIFace()->setDirty(UnitInfo_DIRTY_BIT, true);
 	}
 
-	gDLL->getInterfaceIFace()->setDirty(UnitInfo_DIRTY_BIT, true);
-
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_PLAYER_UNITS_POST);
 		MNAI_PROFILE_PLAYER_TURN("CvPlayer::doTurnUnits::AI_doTurnUnitsPost");
 		AI_doTurnUnitsPost();
 	}

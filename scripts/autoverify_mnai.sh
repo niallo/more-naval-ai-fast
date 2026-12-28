@@ -225,6 +225,20 @@ restore_files() {
   fi
 }
 
+kill_wrapper_launcher() {
+  local wrapper_launcher
+  wrapper_launcher="$APP/Contents/MacOS/wineskinlauncher"
+  [[ -x "$wrapper_launcher" ]] || return 0
+
+  if pgrep -f "$wrapper_launcher" >/dev/null 2>&1; then
+    pkill -f "$wrapper_launcher" >/dev/null 2>&1 || true
+    sleep 1
+  fi
+  if pgrep -f "$wrapper_launcher" >/dev/null 2>&1; then
+    pkill -9 -f "$wrapper_launcher" >/dev/null 2>&1 || true
+  fi
+}
+
 quit_app() {
   [[ "$KEEP_APP_RUNNING" -eq 1 ]] && return 0
   [[ -d "$APP" ]] || return 0
@@ -247,6 +261,7 @@ quit_app() {
     if pgrep -f "$wine_path" >/dev/null 2>&1; then
       pkill -9 -f "$wine_path" >/dev/null 2>&1 || true
     fi
+    kill_wrapper_launcher
     return 0
   fi
 
@@ -269,6 +284,7 @@ quit_app() {
   if pgrep -f "$wine_path" >/dev/null 2>&1; then
     pkill -9 -f "$wine_path" >/dev/null 2>&1 || true
   fi
+  kill_wrapper_launcher
 }
 
 launch_direct_wine() {
@@ -543,6 +559,7 @@ archive_if_present "$LOG_DIR/autoverify.csv"
 archive_if_present "$LOG_DIR/autoverify_dll.csv"
 archive_if_present "$LOG_DIR/release_trace.csv"
 archive_if_present "$LOG_DIR/scheduler_trace.csv"
+archive_if_present "$LOG_DIR/rng_trace.csv"
 archive_if_present "$LOG_DIR/state_fingerprint.csv"
 archive_if_present "$LOG_DIR/PythonErr.log"
 archive_if_present "$LOG_DIR/PythonDbg.log"
@@ -641,7 +658,7 @@ sleep 3
 stop_focus_guard
 quit_app
 
-for name in custom_profile.csv custom_profile.log full_member_callers.csv path_request_callers.csv path_request_cross_context.csv autoverify.csv autoverify_dll.csv release_trace.csv scheduler_trace.csv state_fingerprint.csv PythonErr.log PythonDbg.log; do
+for name in custom_profile.csv custom_profile.log full_member_callers.csv path_request_callers.csv path_request_cross_context.csv autoverify.csv autoverify_dll.csv release_trace.csv scheduler_trace.csv rng_trace.csv state_fingerprint.csv PythonErr.log PythonDbg.log; do
   if [[ -e "$LOG_DIR/$name" ]]; then
     cp "$LOG_DIR/$name" "$OUT_DIR/$name"
   fi

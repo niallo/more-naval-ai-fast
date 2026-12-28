@@ -1267,6 +1267,7 @@ void CvCity::doTurn()
 
 	bool bAllowNoProduction;
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_CHECK_PRODUCTION);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::check_production");
 		bAllowNoProduction = !doCheckProduction();
 	}
@@ -1275,6 +1276,7 @@ void CvCity::doTurn()
 //	doGrowth();
     if (!(GET_PLAYER(getOwnerINLINE()).isIgnoreFood()))
     {
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_GROWTH);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::growth");
 		doGrowth();
     }
@@ -1282,6 +1284,7 @@ void CvCity::doTurn()
     CvUnit* pLoopUnit;
     CLLNode<IDInfo>* pUnitNode;
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_BUILDING_EFFECTS);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::ffh_building_unit_effects");
 		for (iI = 0; iI < GC.getNumBuildingInfos(); iI++)
 		{
@@ -1348,15 +1351,18 @@ void CvCity::doTurn()
 //FfH: End Add
 
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_CULTURE);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::culture");
 		doCulture();
 		doPlotCulture(false, getOwnerINLINE(), getCommerceRate(COMMERCE_CULTURE));
 	}
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_PRODUCTION);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::production");
 		doProduction(bAllowNoProduction);
 	}
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_DECAY_RELIGION);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::decay_religion_gp_meltdown");
 		doDecay();
 		doReligion();
@@ -1365,12 +1371,14 @@ void CvCity::doTurn()
 	}
 
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_ESPIONAGE);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::espionage_visibility");
 		updateEspionageVisibility(true);
 	}
 
 	if (!isDisorder())
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_WORKED_IMPROVEMENTS);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::worked_plot_improvements");
 //>>>>Unofficial Bug Fix: Modified by Denev 2010/04/04
 //		for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
@@ -1392,6 +1400,8 @@ void CvCity::doTurn()
 		}
 	}
 
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_TIMERS);
 	if (getCultureUpdateTimer() > 0)
 	{
 		changeCultureUpdateTimer(-1);
@@ -1462,9 +1472,11 @@ void CvCity::doTurn()
 	{
 		setWeLoveTheKingDay(false);
 	}
+	}
 
 	// ONEVENT - Do turn
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_EVENT);
 		MNAI_PROFILE_CITY_TURN("CvCity::doTurn::event_city_do_turn");
 		CvEventReporter::getInstance().cityDoTurn(this, getOwnerINLINE());
 	}

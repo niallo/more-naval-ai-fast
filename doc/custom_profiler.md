@@ -14,10 +14,16 @@ for the detailed `CUSTOM_PROFILER` markers and not as a playable DLL.
 `ReleaseFastTrace` uses a fixed enum-indexed nested timer, so it does not build
 maps or register named samples in hot code. It writes `release_trace.csv` with
 exclusive phase time, `scheduler_trace.csv` with callback-gap and busy-state
-observations, and `state_fingerprint.csv` with deterministic post-turn hashes.
-The AutoVerify batch runner summarizes these as `RELEASE_TRACE.md` and
-`release_trace.json`, and treats differing selected-turn fingerprints as a
-failed run.
+observations, `state_fingerprint.csv` with deterministic post-turn hashes, and
+`rng_trace.csv` with one ordered hash and call count for every measured turn's
+game RNG stream. The AutoVerify batch runner summarizes these as
+`RELEASE_TRACE.md` and `release_trace.json`, and treats differing selected-turn
+fingerprints—or differing RNG transcripts when present—as a failed run.
+
+The canonical turns-111-113 transcript is recorded in
+`profiling/autoverify/README.md`. State fingerprints catch broad gameplay
+divergence; the RNG transcript additionally catches a changed random call,
+label, or order even when city/unit/group counts happen to remain equal.
 
 Build it with:
 

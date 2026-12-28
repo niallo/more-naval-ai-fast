@@ -6619,42 +6619,57 @@ void CvGame::doTurn()
 	int iI;
 
 	// END OF TURN
-	CvEventReporter::getInstance().beginGameTurn( getGameTurn() );
-
-	doUpdateCacheOnTurn();
-
-	updateScore();
-
-	doDeals();
-
-	for (iI = 0; iI < MAX_TEAMS; iI++)
 	{
-		if (GET_TEAM((TeamTypes)iI).isAlive())
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_BEGIN_EVENT);
+		CvEventReporter::getInstance().beginGameTurn( getGameTurn() );
+	}
+
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_CACHE_SCORE_DEALS);
+		doUpdateCacheOnTurn();
+		updateScore();
+		doDeals();
+	}
+
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_TEAM_TURNS);
+		for (iI = 0; iI < MAX_TEAMS; iI++)
 		{
-			GET_TEAM((TeamTypes)iI).doTurn();
+			if (GET_TEAM((TeamTypes)iI).isAlive())
+			{
+				GET_TEAM((TeamTypes)iI).doTurn();
+			}
 		}
 	}
 
-	GC.getMapINLINE().doTurn();
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_MAP_TURN);
+		GC.getMapINLINE().doTurn();
+	}
 
-	createBarbarianCities();
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_BARBARIANS);
+		createBarbarianCities();
+		createBarbarianUnits();
+	}
 
-	createBarbarianUnits();
-
-	doGlobalWarming();
-
-	doHolyCity();
-
-	doHeadquarters();
-
-	doDiploVote();
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_GLOBAL_SYSTEMS);
+		doGlobalWarming();
+		doHolyCity();
+		doHeadquarters();
+		doDiploVote();
+	}
 
 /************************************************************************************************/
 /* REVOLUTION_MOD                                                                 lemmy101      */
 /*                                                                                jdog5000      */
 /*                                                                                              */
 /************************************************************************************************/
-	CvEventReporter::getInstance().preEndGameTurn(getGameTurn());
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_PRE_END_EVENT);
+		CvEventReporter::getInstance().preEndGameTurn(getGameTurn());
+	}
 
 	gDLL->getInterfaceIFace()->setEndTurnMessage(false);
 	gDLL->getInterfaceIFace()->setHasMovedUnit(false);
@@ -6680,10 +6695,15 @@ void CvGame::doTurn()
 /************************************************************************************************/
 
 
-	CvEventReporter::getInstance().endGameTurn(getGameTurn());
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_END_EVENT);
+		CvEventReporter::getInstance().endGameTurn(getGameTurn());
+	}
 
-	incrementGameTurn();
-	incrementElapsedGameTurns();
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_ACTIVATE_TURN);
+		incrementGameTurn();
+		incrementElapsedGameTurns();
 
 	if (isMPOption(MPOPTION_SIMULTANEOUS_TURNS))
 	{
@@ -6754,6 +6774,7 @@ void CvGame::doTurn()
 				break;
 			}
 		}
+	}
 	}
 
 //FfH: Added by Kael 09/26/2008
@@ -6908,16 +6929,25 @@ void CvGame::doTurn()
 /* Advanced Diplomacy         END                                                               */
 /************************************************************************************************/
 
-	testVictory();
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_VICTORY);
+		testVictory();
+	}
 
-	gDLL->getEngineIFace()->SetDirty(GlobePartialTexture_DIRTY_BIT, true);
-	gDLL->getEngineIFace()->DoTurn();
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_ENGINE_TURN);
+		gDLL->getEngineIFace()->SetDirty(GlobePartialTexture_DIRTY_BIT, true);
+		gDLL->getEngineIFace()->DoTurn();
+	}
 
 	PROFILE_END();
 
 	stopProfilingDLL();
 
-	gDLL->getEngineIFace()->AutoSave();
+	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_GAME_AUTOSAVE);
+		gDLL->getEngineIFace()->AutoSave();
+	}
 }
 
 

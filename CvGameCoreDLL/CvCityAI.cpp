@@ -374,11 +374,13 @@ void CvCityAI::AI_doTurn()
 */
 	if (!isDisorder()) // K-Mod
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_AI_BEST_BUILD);
 		MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::update_best_build");
 		AI_updateBestBuild();
 	}
 
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_AI_WORKERS);
 		MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::update_workers_needed_here");
 		AI_updateWorkersNeededHere();
 	}
@@ -387,6 +389,7 @@ void CvCityAI::AI_doTurn()
 /************************************************************************************************/
 
 	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_AI_ROUTE);
 		MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::update_route_to_city");
 		AI_updateRouteToCity();
 	}
@@ -401,21 +404,25 @@ void CvCityAI::AI_doTurn()
 	}
 
 	{
-		MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::panic");
-		AI_doPanic();
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_AI_ACTIONS);
+		{
+			MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::panic");
+			AI_doPanic();
+		}
+
+		{
+			MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::draft");
+			AI_doDraft();
+		}
+
+		{
+			MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::hurry");
+			AI_doHurry();
+		}
 	}
 
 	{
-		MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::draft");
-		AI_doDraft();
-	}
-
-	{
-		MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::hurry");
-		AI_doHurry();
-	}
-
-	{
+		MNAI_RELEASE_TRACE_SCOPE(MNAI_TRACE_CITY_AI_EMPHASIZE);
 		MNAI_PROFILE_CITY_TURN("CvCityAI::AI_doTurn::emphasize");
 		AI_doEmphasize();
 	}

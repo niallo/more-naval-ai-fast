@@ -55,6 +55,22 @@ def read_fingerprints(run_dir, turns):
     return result
 
 
+def read_rng_trace(run_dir, turns):
+    path = run_dir / "rng_trace.csv"
+    if not path.exists():
+        return None
+    result = {}
+    with path.open(newline="") as handle:
+        for row in csv.DictReader(handle):
+            turn = int(row["turn"])
+            if turn in turns:
+                result[turn] = {
+                    "hash": f"{row['hash_hi']}{row['hash_lo']}",
+                    "calls": int(row["calls"]),
+                }
+    return result
+
+
 def read_scheduler(run_dir, turns):
     path = run_dir / "scheduler_trace.csv"
     if not path.exists():
@@ -86,6 +102,7 @@ def main():
 
     traces = []
     fingerprints = []
+    rng_traces = []
     schedulers = []
     for run_dir in args.run_dirs:
         if not (run_dir / "release_trace.csv").exists():
@@ -93,6 +110,7 @@ def main():
         phase_us, phase_calls = read_trace(run_dir, turns)
         traces.append((run_dir.name, phase_us, phase_calls))
         fingerprints.append((run_dir.name, read_fingerprints(run_dir, turns)))
+        rng_traces.append((run_dir.name, read_rng_trace(run_dir, turns)))
         schedulers.append((run_dir.name, read_scheduler(run_dir, turns)))
 
     phases = sorted({phase for _, values, _ in traces for phase in values})
@@ -123,6 +141,15 @@ def main():
     )
     fingerprints_complete = len(present_fingerprints) == len(fingerprints) and all(
         set(value) == set(turns) for value in present_fingerprints
+    )
+
+    present_rng_traces = [value for _, value in rng_traces if value is not None]
+    rng_traces_present = bool(present_rng_traces)
+    rng_traces_identical = rng_traces_present and all(
+        value == present_rng_traces[0] for value in present_rng_traces[1:]
+    )
+    rng_traces_complete = rng_traces_present and len(present_rng_traces) == len(rng_traces) and all(
+        set(value) == set(turns) for value in present_rng_traces
     )
 
     scheduler_rows = [row for _, rows in schedulers for row in rows]
@@ -161,6 +188,10 @@ def main():
         "fingerprints_complete": fingerprints_complete,
         "fingerprints_identical": fingerprints_identical,
         "fingerprints": dict(fingerprints),
+        "rng_traces_present": rng_traces_present,
+        "rng_traces_complete": rng_traces_complete,
+        "rng_traces_identical": rng_traces_identical,
+        "rng_traces": dict(rng_traces),
         "scheduler": scheduler_summary,
     }
     args.json_out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
@@ -214,10 +245,23 @@ def main():
     else:
         lines.append("One or more runs lacked a complete fingerprint set.")
 
+    lines.extend(["", "## RNG Transcript", ""])
+    if rng_traces_complete:
+        lines.extend(["| Turn | Hash | Calls |", "| ---: | --- | ---: |"])
+        for turn in turns:
+            item = present_rng_traces[0][turn]
+            lines.append(f"| {turn} | `{item['hash']}` | {item['calls']} |")
+    elif rng_traces_present:
+        lines.append("One or more runs lacked a complete RNG transcript.")
+    else:
+        lines.append("Not recorded by this trace build.")
+
     args.out.write_text("\n".join(lines) + "\n")
 
     if not fingerprints_complete or not fingerprints_identical:
         raise SystemExit("Release trace state fingerprints differ or are incomplete")
+    if rng_traces_present and (not rng_traces_complete or not rng_traces_identical):
+        raise SystemExit("Release trace RNG transcripts differ or are incomplete")
 
 
 if __name__ == "__main__":

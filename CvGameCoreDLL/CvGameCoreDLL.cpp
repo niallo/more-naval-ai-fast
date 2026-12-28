@@ -289,10 +289,43 @@ namespace mnai_release_trace
 		"update_moves",
 		"set_turn_active",
 		"game_do_turn",
+		"game_begin_event",
+		"game_cache_score_deals",
+		"game_team_turns",
+		"game_map_turn",
+		"game_barbarians",
+		"game_global_systems",
+		"game_pre_end_event",
+		"game_end_event",
+		"game_activate_turn",
+		"game_victory",
+		"game_engine_turn",
+		"game_autosave",
 		"player_do_turn",
 		"player_do_turn_units",
+		"player_units_pre",
+		"player_units_spell_cleanup",
+		"player_units_delayed_death",
+		"player_units_group_turns",
+		"player_units_ui",
+		"player_units_post",
 		"city_do_turn",
+		"city_check_production",
+		"city_growth",
+		"city_building_effects",
+		"city_culture",
+		"city_production",
+		"city_decay_religion",
+		"city_espionage",
+		"city_worked_improvements",
+		"city_timers",
+		"city_event",
 		"city_ai_do_turn",
+		"city_ai_best_build",
+		"city_ai_workers",
+		"city_ai_route",
+		"city_ai_actions",
+		"city_ai_emphasize",
 		"city_assign",
 		"city_best_build",
 		"city_plot_value",
@@ -311,8 +344,11 @@ namespace mnai_release_trace
 	bool bTraceHeaderWritten = false;
 	bool bFingerprintHeaderWritten = false;
 	bool bSchedulerHeaderWritten = false;
+	bool bRandomHeaderWritten = false;
 	__int64 iLastGameUpdateExitTicks = 0;
 	__int64 iCurrentCallbackGapTicks = 0;
+	unsigned __int64 iRandomHash = 14695981039346656037ui64;
+	unsigned int iRandomCalls = 0;
 
 	struct SchedulerSample
 	{
@@ -367,7 +403,61 @@ namespace mnai_release_trace
 		iLastGameUpdateExitTicks = 0;
 		iCurrentCallbackGapTicks = 0;
 		iSchedulerSampleCount = 0;
+		iRandomHash = 14695981039346656037ui64;
+		iRandomCalls = 0;
 		bActive = true;
+	}
+
+	void addRandomUnsigned(unsigned int iValue)
+	{
+		for (int iByte = 0; iByte < 4; ++iByte)
+		{
+			iRandomHash ^= (unsigned char)((iValue >> (iByte * 8)) & 0xff);
+			iRandomHash *= 1099511628211ui64;
+		}
+	}
+
+	void recordRandom(const CvRandom* pRandom, unsigned short usNum, unsigned short usResult, unsigned long ulSeed)
+	{
+		if (!bActive)
+		{
+			return;
+		}
+		CvGame& kGame = GC.getGameINLINE();
+		unsigned int iSource = 0;
+		if (pRandom == &kGame.getSorenRand())
+		{
+			iSource = 1;
+		}
+		else if (pRandom == &kGame.getMapRand())
+		{
+			iSource = 2;
+		}
+		else
+		{
+			return;
+		}
+		addRandomUnsigned(iSource);
+		addRandomUnsigned((unsigned int)usNum);
+		addRandomUnsigned((unsigned int)usResult);
+		addRandomUnsigned((unsigned int)ulSeed);
+		++iRandomCalls;
+	}
+
+	void logRandomTrace()
+	{
+		if (!bRandomHeaderWritten)
+		{
+			gDLL->logMsg("rng_trace.csv", "turn,hash_hi,hash_lo,calls", false, false);
+			bRandomHeaderWritten = true;
+		}
+		CvString szBuffer;
+		szBuffer.Format("%d,%08x,%08x,%u",
+			GC.getGameINLINE().getGameTurn(),
+			(unsigned int)(iRandomHash >> 32),
+			(unsigned int)(iRandomHash & 0xffffffffui64),
+			iRandomCalls);
+		gDLL->logMsg("rng_trace.csv", szBuffer.c_str(), false, false);
 	}
 
 	void finishOpenScopes()
@@ -750,6 +840,11 @@ void mnaiReleaseTraceSampleScheduler()
 		}
 	}
 }
+
+void mnaiReleaseTraceRecordRandom(const CvRandom* pRandom, unsigned short usNum, unsigned short usResult, unsigned long ulSeed)
+{
+	mnai_release_trace::recordRandom(pRandom, usNum, usResult, ulSeed);
+}
 #endif // MNAI_RELEASE_TRACE
 
 #ifdef MNAI_PROFILE_PATH_REQUESTS
@@ -1071,6 +1166,7 @@ void stopProfilingDLL()
 	mnai_release_trace::finishOpenScopes();
 	mnai_release_trace::logTrace();
 	mnai_release_trace::logSchedulerTrace();
+	mnai_release_trace::logRandomTrace();
 	mnai_release_trace::logFingerprint();
 #endif
 }
