@@ -336,6 +336,381 @@ void CvMap::doTurn()
 	}
 }
 
+#ifdef MNAI_OPT_HELL_TERRAIN_CPP_SERVICE
+void CvMap::mnaiDoHellTerrain()
+{
+	const ReligionTypes eAshenVeil = (ReligionTypes)GC.getInfoTypeForString("RELIGION_THE_ASHEN_VEIL");
+	const TerrainTypes eBurningSands = (TerrainTypes)GC.getInfoTypeForString("TERRAIN_BURNING_SANDS");
+	const BonusTypes eBanana = (BonusTypes)GC.getInfoTypeForString("BONUS_BANANA");
+	const BonusTypes eCotton = (BonusTypes)GC.getInfoTypeForString("BONUS_COTTON");
+	const BonusTypes eCorn = (BonusTypes)GC.getInfoTypeForString("BONUS_CORN");
+	const BonusTypes eCow = (BonusTypes)GC.getInfoTypeForString("BONUS_COW");
+	const AlignmentTypes eEvil = (AlignmentTypes)GC.getInfoTypeForString("ALIGNMENT_EVIL");
+	const ImprovementTypes eFarm = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_FARM");
+	const FeatureTypes eFlames = (FeatureTypes)GC.getInfoTypeForString("FEATURE_FLAMES");
+	const BonusTypes eGulagarm = (BonusTypes)GC.getInfoTypeForString("BONUS_GULAGARM");
+	const BonusTypes eHorse = (BonusTypes)GC.getInfoTypeForString("BONUS_HORSE");
+	const CivilizationTypes eInfernal = (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_INFERNAL");
+	const BonusTypes eMarble = (BonusTypes)GC.getInfoTypeForString("BONUS_MARBLE");
+	const AlignmentTypes eNeutral = (AlignmentTypes)GC.getInfoTypeForString("ALIGNMENT_NEUTRAL");
+	const BonusTypes eNightmare = (BonusTypes)GC.getInfoTypeForString("BONUS_NIGHTMARE");
+	const BonusTypes ePig = (BonusTypes)GC.getInfoTypeForString("BONUS_PIG");
+	const BonusTypes eRazorweed = (BonusTypes)GC.getInfoTypeForString("BONUS_RAZORWEED");
+	const BonusTypes eRice = (BonusTypes)GC.getInfoTypeForString("BONUS_RICE");
+	const BonusTypes eSheep = (BonusTypes)GC.getInfoTypeForString("BONUS_SHEEP");
+	const BonusTypes eSheutStone = (BonusTypes)GC.getInfoTypeForString("BONUS_SHEUT_STONE");
+	const BonusTypes eSilk = (BonusTypes)GC.getInfoTypeForString("BONUS_SILK");
+	const ImprovementTypes eSnakePillar = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_SNAKE_PILLAR");
+	const BonusTypes eSugar = (BonusTypes)GC.getInfoTypeForString("BONUS_SUGAR");
+	const BonusTypes eToad = (BonusTypes)GC.getInfoTypeForString("BONUS_TOAD");
+	const BonusTypes eWheat = (BonusTypes)GC.getInfoTypeForString("BONUS_WHEAT");
+	const FeatureTypes eForest = (FeatureTypes)GC.getInfoTypeForString("FEATURE_FOREST");
+	const FeatureTypes eJungle = (FeatureTypes)GC.getInfoTypeForString("FEATURE_JUNGLE");
+	const FeatureTypes eAncientForest = (FeatureTypes)GC.getInfoTypeForString("FEATURE_FOREST_ANCIENT");
+	const FeatureTypes eNewForest = (FeatureTypes)GC.getInfoTypeForString("FEATURE_FOREST_NEW");
+	const FeatureTypes eBurntForest = (FeatureTypes)GC.getInfoTypeForString("FEATURE_FOREST_BURNT");
+	int iCount = GC.getGameINLINE().getGlobalCounter();
+
+	for (int iPlot = 0; iPlot < numPlotsINLINE(); ++iPlot)
+	{
+		CvPlot* pPlot = plotByIndexINLINE(iPlot);
+		const FeatureTypes eFeature = pPlot->getFeatureType();
+		const TerrainTypes eTerrain = pPlot->getTerrainType();
+		const BonusTypes eBonus = pPlot->getBonusType(NO_TEAM);
+		const ImprovementTypes eImprovement = pPlot->getImprovementType();
+		bool bUntouched = true;
+		const PlayerTypes eOwner = pPlot->getOwnerINLINE();
+
+		if (eOwner != NO_PLAYER)
+		{
+			CvPlayer& kOwner = GET_PLAYER(eOwner);
+			const AlignmentTypes eAlignment = (AlignmentTypes)kOwner.getAlignment();
+			if (kOwner.getCivilizationType() == eInfernal)
+			{
+				pPlot->changePlotCounter(100);
+				bUntouched = false;
+			}
+			if ((bUntouched && kOwner.getStateReligion() == eAshenVeil) ||
+				(iCount >= 50 && eAlignment == eEvil) ||
+				(iCount >= 75 && eAlignment == eNeutral))
+			{
+				for (int iX = pPlot->getX_INLINE() - 1; iX < pPlot->getX_INLINE() + 2; ++iX)
+				{
+					for (int iY = pPlot->getY_INLINE() - 1; iY < pPlot->getY_INLINE() + 2; ++iY)
+					{
+						CvPlot* pAdjacentPlot = plotINLINE(iX, iY);
+						if (pAdjacentPlot != NULL && pAdjacentPlot->getPlotCounter() > 10)
+						{
+							pPlot->changePlotCounter(1);
+							bUntouched = false;
+						}
+					}
+				}
+			}
+		}
+
+		if (bUntouched && eOwner == NO_PLAYER && iCount > 25)
+		{
+			for (int iX = pPlot->getX_INLINE() - 1; iX < pPlot->getX_INLINE() + 2; ++iX)
+			{
+				for (int iY = pPlot->getY_INLINE() - 1; iY < pPlot->getY_INLINE() + 2; ++iY)
+				{
+					CvPlot* pAdjacentPlot = plotINLINE(iX, iY);
+					if (pAdjacentPlot != NULL && pAdjacentPlot->getPlotCounter() > 10)
+					{
+						pPlot->changePlotCounter(1);
+						bUntouched = false;
+					}
+				}
+			}
+		}
+
+		const int iPlotCount = pPlot->getPlotCounter();
+		if (bUntouched && iPlotCount > 0)
+		{
+			pPlot->changePlotCounter(-1);
+		}
+
+		if (iPlotCount > 9)
+		{
+			if (eBonus == eSheep || eBonus == ePig)
+			{
+				pPlot->setBonusType(eToad);
+			}
+			if (eBonus == eHorse || eBonus == eCow)
+			{
+				pPlot->setBonusType(eNightmare);
+			}
+			if (eBonus == eCotton || eBonus == eSilk)
+			{
+				pPlot->setBonusType(eRazorweed);
+			}
+			if (eBonus == eBanana || eBonus == eSugar)
+			{
+				pPlot->setBonusType(eGulagarm);
+			}
+			if (eBonus == eMarble)
+			{
+				pPlot->setBonusType(eSheutStone);
+			}
+			if (eBonus == eCorn || eBonus == eRice || eBonus == eWheat)
+			{
+				pPlot->setBonusType(NO_BONUS);
+				pPlot->setImprovementType(eSnakePillar);
+			}
+
+			if (eFeature == eForest || eFeature == eAncientForest ||
+				eFeature == eNewForest || eFeature == eJungle)
+			{
+				if (GC.getGameINLINE().getSorenRandNum(100, "Hell Terrain Burnt Forest") < 10)
+				{
+					pPlot->setFeatureType(eBurntForest, 0);
+				}
+			}
+			if (pPlot->isPeak())
+			{
+				if (GC.getGameINLINE().getSorenRandNum(1000, "Hell Terrain Volcanos") < 2)
+				{
+					const EventTriggerTypes eVolcano = (EventTriggerTypes)GC.getInfoTypeForString("EVENTTRIGGER_VOLCANO_CREATION");
+					if (eOwner != NO_PLAYER)
+					{
+						GET_PLAYER(eOwner).initTriggeredData(eVolcano, true, -1,
+							pPlot->getX_INLINE(), pPlot->getY_INLINE(), NO_PLAYER, -1,
+							NO_RELIGION, NO_CORPORATION, -1, NO_BUILDING);
+					}
+				}
+			}
+		}
+
+		if (iPlotCount < 10)
+		{
+			if (eBonus == eToad)
+			{
+				pPlot->setBonusType(GC.getGameINLINE().getSorenRandNum(100, "Hell Convert") < 50 ? eSheep : ePig);
+			}
+			if (eBonus == eNightmare)
+			{
+				pPlot->setBonusType(GC.getGameINLINE().getSorenRandNum(100, "Hell Convert") < 50 ? eHorse : eCow);
+			}
+			if (eBonus == eRazorweed)
+			{
+				pPlot->setBonusType(GC.getGameINLINE().getSorenRandNum(100, "Hell Convert") < 50 ? eCotton : eSilk);
+			}
+			if (eBonus == eGulagarm)
+			{
+				pPlot->setBonusType(GC.getGameINLINE().getSorenRandNum(100, "Hell Convert") < 50 ? eBanana : eSugar);
+			}
+			if (eBonus == eSheutStone)
+			{
+				pPlot->setBonusType(eMarble);
+			}
+			if (eImprovement == eSnakePillar)
+			{
+				pPlot->setImprovementType(eFarm);
+				iCount = GC.getGameINLINE().getSorenRandNum(100, "Hell Convert");
+				if (iCount < 33)
+				{
+					pPlot->setBonusType(eCorn);
+				}
+				else if (iCount < 66)
+				{
+					pPlot->setBonusType(eRice);
+				}
+				else
+				{
+					pPlot->setBonusType(eWheat);
+				}
+			}
+		}
+
+		if (eTerrain == eBurningSands && !pPlot->isCity() && !pPlot->isPeak())
+		{
+			if (GC.getGameINLINE().getSorenRandNum(100, "Flames") < GC.defines.iFLAMES_SPREAD_CHANCE)
+			{
+				pPlot->setFeatureType(eFlames, 0);
+			}
+		}
+	}
+}
+#endif
+
+#ifdef MNAI_OPT_BLIZZARDS_CPP_SERVICE
+namespace
+{
+	bool mnaiBlizzardsIsDeepening(ProjectTypes eDeepening)
+	{
+		for (int iTeam = 0; iTeam < MAX_CIV_TEAMS; ++iTeam)
+		{
+			CvTeam& kTeam = GET_TEAM((TeamTypes)iTeam);
+			if (kTeam.isAlive() && kTeam.getProjectCount(eDeepening) > 0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool mnaiCanBlizzard(const CvMap& kMap, CvPlot* pPlot, bool bNew,
+		FeatureTypes eBlizzard, CivilizationTypes eIllians)
+	{
+		if (pPlot == NULL || pPlot->getFeatureType() != NO_FEATURE || pPlot->isHasTempFeature())
+		{
+			return false;
+		}
+
+		if (bNew)
+		{
+			const PlayerTypes eOwner = pPlot->getOwnerINLINE();
+			if (eOwner != NO_PLAYER && GET_PLAYER(eOwner).getCivilizationType() != eIllians)
+			{
+				return false;
+			}
+			if (eOwner == NO_PLAYER || pPlot->isCity())
+			{
+				return false;
+			}
+
+			int iNumBlizzards = 0;
+			for (int iX = pPlot->getX_INLINE() - 1; iX < pPlot->getX_INLINE() + 2; ++iX)
+			{
+				for (int iY = pPlot->getY_INLINE() - 1; iY < pPlot->getY_INLINE() + 2; ++iY)
+				{
+					CvPlot* pRange = kMap.plotINLINE(iX, iY);
+					if (pRange != NULL && pRange->getFeatureType() == eBlizzard)
+					{
+						++iNumBlizzards;
+					}
+				}
+			}
+			if (iNumBlizzards > 2)
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	void mnaiApplyBlizzard(CvPlot* pPlot, bool bDeepening,
+		TerrainTypes eSnow, TerrainTypes eTundra, FeatureTypes eFlames,
+		ImprovementTypes eSmoke)
+	{
+		if (pPlot == NULL)
+		{
+			return;
+		}
+
+		int iTurns = GC.getGameINLINE().getSorenRandNum(15, "Temp Terrain") + 10;
+		iTurns = (iTurns * GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getVictoryDelayPercent()) / 100;
+		if (bDeepening)
+		{
+			iTurns *= 2;
+		}
+
+		if (!pPlot->isWater() && pPlot->getTempTerrainTimer() < iTurns && pPlot->getTerrainType() != eSnow)
+		{
+			if (pPlot->getTerrainType() == eTundra || pPlot->isHills())
+			{
+				pPlot->setTempTerrainType(eSnow, iTurns);
+			}
+			else
+			{
+				pPlot->setTempTerrainType(eTundra, iTurns);
+			}
+		}
+
+		if (pPlot->getImprovementType() == eSmoke)
+		{
+			pPlot->setImprovementType(NO_IMPROVEMENT);
+		}
+		if (pPlot->getFeatureType() == eFlames)
+		{
+			pPlot->setFeatureType(NO_FEATURE, -1);
+		}
+	}
+
+	void mnaiMoveBlizzard(CvMap& kMap, CvPlot* pPlot, int iDirection,
+		bool bDeepening, FeatureTypes eBlizzard, CivilizationTypes eIllians,
+		TerrainTypes eSnow, TerrainTypes eTundra, FeatureTypes eFlames,
+		ImprovementTypes eSmoke)
+	{
+		const int iRnd = GC.getGameINLINE().getSorenRandNum(100, "Blizzards");
+		int iDX = 0;
+		int iDY = 0;
+		if (iDirection == 0)
+		{
+			iDX = 1;
+			iDY = (iRnd <= 30 ? 1 : (iRnd < 70 ? 0 : -1));
+		}
+		else if (iDirection == 1)
+		{
+			iDX = -1;
+			iDY = (iRnd <= 30 ? 1 : (iRnd < 70 ? 0 : -1));
+		}
+		else if (iDirection == 2)
+		{
+			iDY = 1;
+			iDX = (iRnd <= 30 ? -1 : (iRnd < 70 ? 0 : 1));
+		}
+		else
+		{
+			iDY = -1;
+			iDX = (iRnd <= 30 ? -1 : (iRnd < 70 ? 0 : 1));
+		}
+
+		CvPlot* pNewPlot = kMap.plotINLINE(pPlot->getX_INLINE() + iDX, pPlot->getY_INLINE() + iDY);
+		if (mnaiCanBlizzard(kMap, pNewPlot, false, eBlizzard, eIllians))
+		{
+			pNewPlot->setFeatureType(eBlizzard, 0);
+			mnaiApplyBlizzard(pNewPlot, bDeepening, eSnow, eTundra, eFlames, eSmoke);
+			pPlot->setFeatureType(NO_FEATURE, -1);
+		}
+	}
+}
+
+void CvMap::mnaiDoBlizzardTurn()
+{
+	const ProjectTypes eDeepening = (ProjectTypes)GC.getInfoTypeForString("PROJECT_THE_DEEPENING");
+	const FeatureTypes eBlizzard = (FeatureTypes)GC.getInfoTypeForString("FEATURE_BLIZZARD");
+	const CivilizationTypes eIllians = (CivilizationTypes)GC.getInfoTypeForString("CIVILIZATION_ILLIANS");
+	const TerrainTypes eSnow = (TerrainTypes)GC.getInfoTypeForString("TERRAIN_SNOW");
+	const TerrainTypes eTundra = (TerrainTypes)GC.getInfoTypeForString("TERRAIN_TUNDRA");
+	const FeatureTypes eFlames = (FeatureTypes)GC.getInfoTypeForString("FEATURE_FLAMES");
+	const ImprovementTypes eSmoke = (ImprovementTypes)GC.getInfoTypeForString("IMPROVEMENT_SMOKE");
+	const bool bDeepening = mnaiBlizzardsIsDeepening(eDeepening);
+	const int iBlizzardChance = bDeepening ? 10 : 3;
+
+	for (int iPlot = 0; iPlot < numPlotsINLINE(); ++iPlot)
+	{
+		CvPlot* pPlot = plotByIndexINLINE(iPlot);
+		if (pPlot->getFeatureType() == eBlizzard)
+		{
+			const int iDirectionRand = GC.getGameINLINE().getSorenRandNum(100, "Blizzard");
+			const int iKillRand = GC.getGameINLINE().getSorenRandNum(100, "Kill Blizzard");
+			const int iDirection = (iDirectionRand <= 25 ? 0 : (iDirectionRand <= 50 ? 1 : (iDirectionRand <= 75 ? 2 : 3)));
+			mnaiMoveBlizzard(*this, pPlot, iDirection, bDeepening, eBlizzard, eIllians,
+				eSnow, eTundra, eFlames, eSmoke);
+
+			// Preserve the Python routine's numeric owner/civilization comparison.
+			const int iKillChance = (pPlot->getOwnerINLINE() == (PlayerTypes)eIllians ? 25 : 45);
+			if (iKillRand <= iKillChance)
+			{
+				pPlot->setFeatureType(NO_FEATURE, -1);
+			}
+		}
+
+		if (pPlot->getTerrainType() == eSnow && mnaiCanBlizzard(*this, pPlot, true, eBlizzard, eIllians))
+		{
+			if (GC.getGameINLINE().getSorenRandNum(100, "Blizzard") < iBlizzardChance)
+			{
+				pPlot->setFeatureType(eBlizzard, 0);
+				mnaiApplyBlizzard(pPlot, bDeepening, eSnow, eTundra, eFlames, eSmoke);
+			}
+		}
+	}
+}
+#endif
+
 
 void CvMap::updateFlagSymbols()
 {

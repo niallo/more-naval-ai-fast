@@ -36,6 +36,12 @@ public:
 	void erasePlots();
 	void setRevealedPlots(int /*TeamTypes*/ eTeam, bool bNewValue, bool bTerrainOnly);
 	void setAllPlotTypes(int /*PlotTypes*/ ePlotType);
+#ifdef MNAI_OPT_HELL_TERRAIN_CPP_SERVICE
+	void mnaiDoHellTerrain();
+#endif
+#ifdef MNAI_OPT_BLIZZARDS_CPP_SERVICE
+	void mnaiDoBlizzardTurn();
+#endif
 
 	void updateVisibility();
 	CyPlot* syncRandPlot(int iFlags, int iArea, int iMinUnitDistance, int iTimeout);

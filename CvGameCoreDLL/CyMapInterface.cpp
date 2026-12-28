@@ -23,6 +23,12 @@ void CyMapPythonInterface()
 		.def("erasePlots", &CyMap::erasePlots, "() - erases the plots")
 		.def("setRevealedPlots", &CyMap::setRevealedPlots, "void (int /*TeamTypes*/ eTeam, bool bNewValue, bool bTerrainOnly) - reveals the plots to eTeam")
 		.def("setAllPlotTypes", &CyMap::setAllPlotTypes, "void (int /*PlotTypes*/ ePlotType) - sets all plots to ePlotType")
+#ifdef MNAI_OPT_HELL_TERRAIN_CPP_SERVICE
+		.def("mnaiDoHellTerrain", &CyMap::mnaiDoHellTerrain, "void ()")
+#endif
+#ifdef MNAI_OPT_BLIZZARDS_CPP_SERVICE
+		.def("mnaiDoBlizzardTurn", &CyMap::mnaiDoBlizzardTurn, "void ()")
+#endif
 
 /************************************************************************************************/
 /* REVOLUTION_MOD                         02/29/08                                jdog5000      */

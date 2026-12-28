@@ -7,6 +7,7 @@ import CvUtil
 from CvPythonExtensions import *
 import CustomFunctions
 import ScenarioFunctions
+import MNAIFastTurnServices
 
 import PyHelpers
 PyPlayer = PyHelpers.PyPlayer

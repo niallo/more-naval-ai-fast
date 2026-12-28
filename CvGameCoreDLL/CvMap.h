@@ -90,7 +90,13 @@ public:
 	void setRevealedPlots(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly = false);		// Exposed to Python
 	void setAllPlotTypes(PlotTypes ePlotType);												// Exposed to Python
 
-	void doTurn();																			
+	void doTurn();
+#ifdef MNAI_OPT_HELL_TERRAIN_CPP_SERVICE
+	void mnaiDoHellTerrain();
+#endif
+#ifdef MNAI_OPT_BLIZZARDS_CPP_SERVICE
+	void mnaiDoBlizzardTurn();
+#endif
 
 	DllExport void updateFlagSymbols();
 

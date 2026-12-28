@@ -42,6 +42,26 @@ void CyMap::setAllPlotTypes(int /*PlotTypes*/ ePlotType)
 		m_pMap->setAllPlotTypes((PlotTypes) ePlotType);
 }
 
+#ifdef MNAI_OPT_HELL_TERRAIN_CPP_SERVICE
+void CyMap::mnaiDoHellTerrain()
+{
+	if (m_pMap)
+	{
+		m_pMap->mnaiDoHellTerrain();
+	}
+}
+#endif
+
+#ifdef MNAI_OPT_BLIZZARDS_CPP_SERVICE
+void CyMap::mnaiDoBlizzardTurn()
+{
+	if (m_pMap)
+	{
+		m_pMap->mnaiDoBlizzardTurn();
+	}
+}
+#endif
+
 /************************************************************************************************/
 /* REVOLUTION_MOD                         02/29/08                                jdog5000      */
 /*                                                                                              */
