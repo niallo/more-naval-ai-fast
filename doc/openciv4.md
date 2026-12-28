@@ -1,100 +1,97 @@
 # Build More Naval AI Fast with OpenCiv4 on Apple Silicon
 
-The native build links OpenCiv4 with this fork's game core. The engine and game
-core both target arm64 and use the definitions from the fork's `ReleaseFast`
-build. OpenCiv4 reads the installed Beyond the Sword 3.19 and More Naval AI
-2.9.3u / Fall from Heaven II assets.
+The native build compiles only this fork's arm64 game core
+(`libCvGameCoreDLL-arm64.dylib`) against `openciv4/gamecore` using the
+`ReleaseFast` preprocessor definitions, and drops it into the mod's `Assets/`
+folder. Your normal `oc4core` binary then loads it automatically at runtime via
+`--mod` or OpenCiv4's **Load a Mod** menu.
 
 ## Requirements
 
 - An Apple Silicon Mac, Xcode or its Command Line Tools, CMake 3.28 or newer,
-  Ninja, Git, and Python 3.9 or newer.
-- A complete Beyond the Sword 3.19 installation. Its root contains `Assets`,
-  `Warlords`, and `Beyond the Sword`.
-- The installed More Naval AI mod folder with its full `Assets` directory.
-  The fork contains only some of the art and other game data.
-- An OpenCiv4 checkout with its `gamecore` submodule and macOS build dependencies.
+  Ninja, and Python 3.9 or newer.
+- A complete Beyond the Sword 3.19 installation (`Assets`, `Warlords`,
+  `Beyond the Sword`).
+- The installed More Naval AI 2.9.3u mod folder with its full `Assets`
+  directory (needed on the first staging run).
+- An OpenCiv4 checkout with its `gamecore` submodule and `external/`
+  dependencies populated (`pybind11-2.9.2` and native `python27`), built with
+  `build/macos/bin/oc4core`.
 
-The script reads OpenCiv4 commit `b7a98d46663357b0ae7ddc2141b8f184611f8d47` and
-gamecore commit `7eb1d6be1ba76b795652af2c76e456b6a8183551` from local Git
-objects. If you need a checkout, clone it and initialize the submodule from the
-pinned revision.
+## Build and stage
 
-```sh
-git clone https://github.com/bssth/openciv4.git ../openciv4
-git -C ../openciv4 checkout --detach b7a98d46663357b0ae7ddc2141b8f184611f8d47
-git -C ../openciv4 submodule update --init
-```
-
-Follow [Building (macOS, Apple Silicon) in the OpenCiv4 README](https://github.com/bssth/openciv4/blob/b7a98d46663357b0ae7ddc2141b8f184611f8d47/README.md#building-macos-apple-silicon)
-to populate its `external/` directory. That includes SDL3, FreeType, zlib,
-DirectXMath, dr_libs, pybind11 2.9.2, and a native Python 2.7.18 shared library.
-The build defaults to `external/python27`. When Python 2.7 is installed
-elsewhere, pass its prefix with `--python27-dir`. FFmpeg is optional and can
-be supplied with `--ffmpeg-dir "$(brew --prefix ffmpeg)"` for movie playback.
-
-## Build
-
-From the More Naval AI Fast repository, set `CIV4_ROOT` to your installation
-and `MOD_SOURCE` to the installed mod folder. A Wine app wrapper can provide
-both paths from its existing game data.
+On the first run, pass `--mod-from` pointing at your installed More Naval AI
+2.9.3u folder so base assets (such as `Pak0.FPK` and `sounds/`) are copied into
+`build/openciv4/More Naval AI` before this checkout's `Art`, `Config`, `XML`,
+`python`, `PrivateMaps`, `More Naval AI.ini`, and `libCvGameCoreDLL-arm64.dylib`
+are layered on top:
 
 ```sh
-export CIV4_ROOT="/path/to/Civilization IV Complete/Civ4"
-export MOD_SOURCE="$CIV4_ROOT/Beyond the Sword/Mods/More Naval AI"
-
 python3 scripts/build_openciv4.py \
-  --openciv4 ../openciv4 \
-  --mod-from "$MOD_SOURCE"
+  --openciv4 /path/to/openciv4 \
+  --mod-from "/path/to/Beyond the Sword/Mods/More Naval AI"
 ```
 
-With a pyenv Python 2.7 installation, add
-`--python27-dir "$HOME/.pyenv/versions/2.7.18"`. The script stages the engine
-and the fork's current C++ sources under `build/openciv4/source`, applies the
-patches from `scripts/openciv4`, and compiles them against the same headers.
-The resulting executable is `build/openciv4/native/bin/oc4core`.
+On subsequent rebuilds after editing `CvGameCoreDLL/` or Python/XML overlays,
+omit `--mod-from` to rebuild the arm64 core and refresh the staged folder in
+place:
 
-`--mod-from` copies the complete mod into `build/openciv4/More Naval AI` and
-layers this checkout's art, XML, Python, configuration, and maps on top.
-Keep the folder name `More Naval AI` for saves that record that mod name.
-The copied assets are regenerated on subsequent runs with `--mod-from`.
-Native saves and BUG settings go in `build/openciv4/Documents` when using the
-launch commands below. The installed game and both source checkouts are read
-in place and the build writes its files under `build/openciv4`.
+```sh
+python3 scripts/build_openciv4.py --openciv4 /path/to/openciv4
+```
 
-Omit `--mod-from` to compile the executable only.
+The script:
+1. Stages LF copies of the live `CvGameCoreDLL` sources under
+   `build/openciv4/source/CvGameCoreDLL` and applies `scripts/openciv4/gamecore.patch`.
+2. Builds `CvGameCoreDLL_mod` via `<openciv4>/gamecore` into
+   `build/openciv4/mod-core/mod/libCvGameCoreDLL-arm64.dylib`.
+3. Rewrites the dylib's `libpython2.7.dylib` install name to
+   `@rpath/libpython2.7.dylib` so it works with both repo `oc4core` and
+   packaged `.app` bundles.
+4. Verifies every game-core symbol imported by `oc4core` is exported.
+5. Copies `libCvGameCoreDLL-arm64.dylib` and the fork's overlays into
+   `build/openciv4/More Naval AI`.
+
+Pass `--lto` to enable link-time optimization on the mod core, or `--mod-dir`
+to stage directly into another path (for example,
+`~/Documents/My Games/openciv4/Mods/More Naval AI`).
 
 ## Run and verify
 
+To expose the staged mod in OpenCiv4's **Load a Mod** menu (and `oc4-mcp`):
+
+```sh
+mkdir -p "$HOME/Documents/My Games/openciv4/Mods"
+ln -sfn "$PWD/build/openciv4/More Naval AI" \
+  "$HOME/Documents/My Games/openciv4/Mods/More Naval AI"
+```
+
+Launch directly from the command line:
+
+```sh
+/path/to/openciv4/build/macos/bin/oc4core \
+  --civ4 "/path/to/Civilization IV Complete/Civ4" \
+  --mod "$PWD/build/openciv4/More Naval AI" \
+  --menu
+```
+
+Headless Erebus autoplay + save/load smoke test (isolated documents folder):
+
 ```sh
 export OC4_DOCUMENTS="$PWD/build/openciv4/Documents"
-engine="$PWD/build/openciv4/native/bin/oc4core"
+engine="/path/to/openciv4/build/macos/bin/oc4core"
 mod="$PWD/build/openciv4/More Naval AI"
-
-file "$engine" build/openciv4/native/gamecore/libCvGameCoreDLL-arm64.dylib
-ctest --test-dir build/openciv4/native --output-on-failure
-"$engine" --civ4 "$CIV4_ROOT" --mod "$mod" --menu
-```
-
-A headless test can generate an Erebus map, run a game, and verify save loading.
-
-```sh
 save="$PWD/build/openciv4/smoke.CivBeyondSwordSave"
-"$engine" --civ4 "$CIV4_ROOT" --mod "$mod" \
-  --map Erebus --size SMALL --players 4 --seed 7 --turns 30 --save "$save"
-"$engine" --civ4 "$CIV4_ROOT" --mod "$mod" --load "$save" --turns 1
-```
 
-Use `--play --load "/path/to/game.CivBeyondSwordSave"` to try a More Naval AI
-save from the original game. The native build has been tested with a
-More Naval AI 2.9.3u save from the Wine installation.
+"$engine" --civ4 "/path/to/Civilization IV Complete/Civ4" --mod "$mod" \
+  --map Erebus --size SMALL --players 4 --seed 7 --turns 30 --save "$save" --no-control
+"$engine" --civ4 "/path/to/Civilization IV Complete/Civ4" --mod "$mod" \
+  --load "$save" --turns 5 --no-control
+```
 
 ## Maintaining the port
 
-`gamecore.patch` carries the C++ portability changes applied to the staged
-fork. `engine.patch` carries the engine changes for mod headers, mod maps,
-the native plot-overlay API, and legacy save trailers. Fixes shared with the
-Wine build can go directly into the fork when the legacy compiler supports
-them. If an edit overlaps a native patch, refresh that hunk against the
-updated source and rerun the native smoke test. Updating OpenCiv4 requires
-rebasing the engine patch and updating both pinned revisions in the build script.
+`scripts/openciv4/gamecore.patch` carries the C++ portability changes applied to
+the staged fork sources. No separate `engine.patch` or custom `oc4core` binary
+is needed: OpenCiv4 loads `Assets/libCvGameCoreDLL-arm64.dylib` directly from
+the mod folder.
