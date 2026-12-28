@@ -128,9 +128,12 @@ profiling/autoverify/<label>-batch-<stamp>/release_trace.json
 ```
 
 The trace summarizer reports fixed enum-indexed exclusive phase medians,
-engine-callback gap time, scheduler busy/timer/combat state, and deterministic
-post-turn state hashes. It exits nonzero if selected-turn fingerprints are
-missing or differ across runs.
+engine-callback gap time, scheduler busy/timer/combat state, deterministic
+post-turn state hashes, and per-turn RNG transcript hashes/call counts. It
+exits nonzero if selected-turn fingerprints are missing or differ across runs;
+when RNG traces are present, their hashes and counts must also agree. Use the
+canonical primary-save transcript below to catch behavior changes that a
+coarser city/unit/group fingerprint could miss.
 
 Per-run outputs are written under:
 
@@ -162,6 +165,7 @@ custom_profile.log
 autoverify_dll.csv
 release_trace.csv (ReleaseFastTrace only)
 scheduler_trace.csv (ReleaseFastTrace only)
+rng_trace.csv (ReleaseFastTrace only)
 state_fingerprint.csv (ReleaseFastTrace only)
 PythonDbg.log
 PythonErr.log
@@ -220,19 +224,34 @@ Baseline median: 848.7 ms/turn
 20% target: <= 678.9 ms/turn
 
 Best recorded no-profiler release-path batch:
-candidate-contiguous-turn-updates-releaseverify-batch-20260710-211556
-Best recorded no-profiler release-path median: 163.3 ms/turn (-80.8%)
+blizzards-cpp-service-releaseverify-batch-20260711-020550
+Best recorded no-profiler release-path median: 143.7 ms/turn (-83.1%)
 No-profiler metric source: autoverify_dll_turn
-ReleaseFastVerify runs: 163.3, 162.3, 172.0 ms/turn
+ReleaseFastVerify runs: 143.0, 143.7, 146.0 ms/turn
+Immediate Blizzard reverse control:
+post-blizzards-cpp-control-releaseverify-batch-20260711-020826 at 148.3 ms/turn
+Isolated Hell candidate:
+hell-terrain-cpp-service-releaseverify-batch-20260711-011658 at 148.0 ms/turn
+Immediate reverse control:
+post-hell-terrain-cpp-control-releaseverify-batch-20260711-011933 at 154.3 ms/turn
 Matching fixed-cost trace baseline:
 releasefasttrace-scheduler-batch-20260710-205418 at 582.0 ms/turn
 Matching fixed-cost trace candidate:
 candidate-contiguous-turn-updates-trace-batch-20260710-210856 at 170.7 ms/turn
 Trace callback-gap movement: 412.8 ms/turn -> 0 ms/turn
+Latest CPU trace control/candidate:
+post-python-plot-service-control-trace-batch-20260711-005125 at 156.3 ms/turn
+hell-terrain-cpp-service-trace-batch-20260711-011056 at 152.3 ms/turn
+Latest game_begin_event movement: 9.546 -> 4.203 ms/turn
+Latest Blizzard trace:
+blizzards-cpp-service-trace-batch-20260711-015950 at 149.0 ms/turn / 147.0 accounted
+Latest Blizzard game_begin_event movement: 4.203 -> 0.946 ms/turn
 Installed player-facing ReleaseFast DLL SHA256:
-9cbfb4cc162bd145d1533e1c63fd17ace94524cd11a3e0a090099eaf6ad82e1d
+04f40577bc8bdb02873b2d39e731a4d37da82d096b57caddc9e0100854c64715
 Installed fast-wrapper CvGameUtils.py SHA256:
-587b1887ee587c0990754cea7e0bf8c500414db642fbf5346a67b516e0f31a3c
+7204523a3d7917b8931bd711587c5617de91fa3f147933452b2be97474cd6544
+Installed fast-wrapper MNAIFastTurnServices.py SHA256:
+5786939b0bce18cb76c469bea2086924ad61315013bb13d588ac337d5ef7b2ef
 
 Equivalent VC++ 2003/Wine rebuilds are not byte-stable; use benchmark batch
 paths and source flags as the performance evidence.
@@ -1790,3 +1809,128 @@ and the control DLL stayed
 The final hook-free ReleaseFast rebuild installed in the player wrapper is
 747e84bf21525cb3083ebf65dd83c5e9b0c84d51b9aeec74ddc7d1ba0d18a501.
 ```
+
+## 2026-07-11 Deep Trace And Hell Terrain Service
+
+`releaseultra-canonical-rng-trace-batch-20260710-224410` is the canonical
+three-run primary-save trace for turns 111-113. It measured 156.3 ms/turn and
+154.6 accounted ms/turn with trace DLL SHA256
+`7fef92a54b9b8305ed38d247ac0d3980c5cebe693f763d89c59a9548e11740b2`.
+Future exact candidates should reproduce this transcript unless the documented
+test itself intentionally changes:
+
+| Turn | State fingerprint | Cities / units / groups | RNG hash | RNG calls |
+| ---: | --- | --- | --- | ---: |
+| 111 | `136614134cac9f91` | 29 / 129 / 125 | `6ad7b020274c3f20` | 4,435 |
+| 112 | `5968e631201a6a5a` | 29 / 126 / 122 | `67e2a4bfd82ab0dc` | 3,679 |
+| 113 | `bb2966ba6eab8bc5` | 29 / 130 / 127 | `efc6114fca51c65d` | 1,400 |
+
+Temporary Python timers in
+`begin-event-python-attribution-batch-20260711-002734` split the roughly
+9.7 ms/turn `game_begin_event` phase into Hell Terrain (~5.8 ms), Blizzards
+(~3.1 ms), and Somnium (~0.82 ms). Those timers were removed after attribution
+and `CvEventManager.py` was restored byte-for-byte.
+
+The accepted `MNAI_OPT_HELL_TERRAIN_CPP_SERVICE` candidate moves the complete
+`CustomFunctions.doHellTerrain` loop behind one narrow
+`CyMap().mnaiDoHellTerrain()` binding. It preserves map-index order, the
+original cached and live state reads, coordinate-ordered neighborhood writes,
+resource/feature/improvement conversions, event trigger, RNG labels/order, and
+the historical `iCount` reuse. `python/MNAIFastTurnServices.py` applies only
+this monkeypatch and falls back to the original Python routine when the DLL
+binding is absent.
+
+Trace evidence:
+
+| Build | Batch | Turn median | Accounted | `game_begin_event` |
+| --- | --- | ---: | ---: | ---: |
+| Flag-off control | `post-python-plot-service-control-trace-batch-20260711-005125` | 156.3 ms | 154.2 ms | 9.546 ms |
+| Hell C++ service | `hell-terrain-cpp-service-trace-batch-20260711-011056` | 152.3 ms | 150.3 ms | 4.203 ms |
+
+The targeted phase improved by 5.343 ms/turn / 56.0%. All three candidate
+runs reproduced every canonical state and RNG value above. Candidate trace DLL
+SHA256 was
+`9b060b788b29d4bb8f47d48ceadbafc4ba3928db71e0eae47ae3e16b6bfd6fd6`.
+
+No-profiler acceptance evidence:
+
+| Build | Batch | Runs | Median |
+| --- | --- | --- | ---: |
+| Hell C++ service | `hell-terrain-cpp-service-releaseverify-batch-20260711-011658` | 146.0, 148.7, 148.0 | **148.0 ms** |
+| Immediate reverse control | `post-hell-terrain-cpp-control-releaseverify-batch-20260711-011933` | 152.7, 155.0, 154.3 | **154.3 ms** |
+| Clean accepted source | `hell-terrain-cpp-clean-source-releaseverify-batch-20260711-014444` | 148.3, 148.7, 149.7 | **148.7 ms** |
+
+The isolated release-path gain is 6.3 ms/turn / 4.1%. Candidate Verify DLL
+SHA256 was
+`27a5e68004c798f6d473aedaea92eb6b6c2757f924d98806d155ff6743dc2bf7`.
+The final audit removed rejected `AI_foundValue` loop hoists and formatting-only
+feature-growth residue that had been common to the isolated candidate/control.
+The clean-source Verify DLL was
+`c1fc932dd5fbc1ba9b39328cf25301c07daf5a93e88c56c4686bcbc0ac4e08c3`;
+its stable 148.7 ms/turn batch is the authoritative current result.
+The final hook-free `ReleaseFast` installed in More Naval AI Fast.app is
+`c13e79be2aad83d36991c99e49d6ff90dd1c5ef467c1888e2b975e801b5f11e1`.
+
+Three candidates were rejected and completely removed:
+
+- The revealed-plot `AI_foundValue` service regressed the paired Verify median
+  160.7 -> 164.0 ms/turn while its targeted 27 ms profile loop stayed flat.
+- Feature-growth adjacency-first ordering measured only 152.7 versus 153.0
+  ms/turn in a reverse comparison and had no meaningful profiler movement.
+- The generic Python plot-state/neighborhood service produced identical
+  candidate and control Verify medians of 153.7 ms/turn. Its broad bindings
+  were removed before implementing the narrower accepted Hell service.
+
+Do not use
+`candidate-found-value-revealed-service-releaseverify-batch-20260710-230146`
+as performance evidence. An unrelated LLM was running during its 188.7,
+256.0, and 294.3 ms/turn samples. Clean paired batches replaced it. Across all
+decision batches, PythonErr logs were empty, `CivilizationIV.ini` was restored,
+transient `AutoVerify.ini` was absent, no wrapper Wine process remained, and
+the control DLL stayed
+`11d16cd60f5f7973dfc28aff18d95f6caab2041cd001438f05da7e2dcf4a9ab6`.
+
+## 2026-07-11 Blizzard C++ Service
+
+`MNAI_OPT_BLIZZARDS_CPP_SERVICE` moves the complete live
+`Blizzards.doBlizzardTurn` routine behind one narrow
+`CyMap().mnaiDoBlizzardTurn()` call. It preserves map-index iteration,
+wrapped-coordinate movement order, spawn/kill/density thresholds, temporary
+terrain, Deepening behavior, the original owner/civilization-ID comparison,
+and every game-RNG call and label. The Python method is replaced only when the
+binding exists, so flag-off DLLs automatically use the original routine.
+
+Trace evidence:
+
+| Build | Batch | Turn median | Accounted | `game_begin_event` |
+| --- | --- | ---: | ---: | ---: |
+| Hell-only control | `hell-terrain-cpp-service-trace-batch-20260711-011056` | 152.3 ms | 150.3 ms | 4.203 ms |
+| Blizzard C++ service | `blizzards-cpp-service-trace-batch-20260711-015950` | 149.0 ms | 147.0 ms | 0.946 ms |
+
+The targeted phase improved by 3.257 ms/turn / 77.5%, and complete accounted
+time moved by the same 3.3 ms/turn. Candidate trace DLL SHA256 was
+`aab1577f8db5dcfc20dfe9ad344dce62e2f7d0fc3497dbf8da8068672f97e8ff`.
+All candidate runs reproduced the canonical state fingerprints, RNG hashes,
+and RNG call counts exactly.
+
+No-profiler acceptance evidence:
+
+| Build | Batch | Runs | Median |
+| --- | --- | --- | ---: |
+| Blizzard C++ service | `blizzards-cpp-service-releaseverify-batch-20260711-020550` | 143.0, 143.7, 146.0 | **143.7 ms** |
+| Immediate reverse control | `post-blizzards-cpp-control-releaseverify-batch-20260711-020826` | 147.7, 148.3, 149.0 | **148.3 ms** |
+
+The paired release-path gain is 4.6 ms/turn / 3.1%. Candidate Verify DLL
+SHA256 was
+`5ad379e0f8ed4b706d250b8b9b9feba47f2357eb4a0065233d0c3a46628d9f81`;
+the flag-off control was
+`c1fc932dd5fbc1ba9b39328cf25301c07daf5a93e88c56c4686bcbc0ac4e08c3`.
+All PythonErr logs were empty, every INI backup matched restored state,
+transient `AutoVerify.ini` was absent, no wrapper process remained, and the
+control DLL stayed
+`11d16cd60f5f7973dfc28aff18d95f6caab2041cd001438f05da7e2dcf4a9ab6`.
+
+The installed hook-free player `ReleaseFast` is SHA256
+`04f40577bc8bdb02873b2d39e731a4d37da82d096b57caddc9e0100854c64715`;
+`MNAIFastTurnServices.py` is
+`5786939b0bce18cb76c469bea2086924ad61315013bb13d588ac337d5ef7b2ef`.

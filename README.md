@@ -1,6 +1,6 @@
 # More Naval AI Fast
 
-> **Civ IV AI turns: 848.7 → 163.3 ms. Same tested game state, 80.8% less waiting.**
+> **Civ IV AI turns: 848.7 → 143.7 ms. Same tested game state and RNG transcript—83.1% less waiting.**
 
 This repository is a working optimization fork of More Naval AI v2.9.3u for
 Fall from Heaven II / Civilization IV: Beyond the Sword. It is not the upstream
@@ -16,31 +16,42 @@ profile, benchmark, and continue improving a faster `CvGameCoreDLL.dll`.
 ## Current State
 
 The player-facing `ReleaseFast` build is installed and playable. It contains
-the full accepted optimization stack, but none of the AutoVerify, custom
-profiler, release-trace, scheduler-trace, or fingerprint hooks used to measure
-it.
+the full accepted optimization stack, including exact C++ Hell Terrain and
+Blizzard services, but none of the AutoVerify, custom-profiler, release-trace,
+scheduler-trace, fingerprint, or RNG-transcript hooks used to measure it.
 
 ```text
 Original   ████████████████████  848.7 ms/turn
-Current    ████                  163.3 ms/turn
+Current    ███                   143.7 ms/turn
+Speedup                           5.9×
 ```
 
 | Fixed-save measurement | Before | Current | Result |
 | --- | ---: | ---: | ---: |
-| No-profiler AI turn | 848.7 ms | **163.3 ms** | **-80.8%** |
-| Release-trace turn | 582.0 ms | **170.7 ms** | **-70.7%** |
+| No-profiler AI turn | 848.7 ms | **143.7 ms** | **-83.1%** |
 | Idle engine callback gap | 412.8 ms | **0 ms** | Eliminated |
+| Python game-begin event | 9.546 ms | **0.946 ms** | **-90.1%** |
+| Isolated Hell service A/B | 154.3 ms | **148.0 ms** | **-4.1%** |
+| Isolated Blizzard service A/B | 148.3 ms | **143.7 ms** | **-3.1%** |
 
-Three independent no-profiler runs measured **163.3, 162.3, and 172.0
-ms/turn**. Three trace runs reproduced the flag-off baseline's deterministic
-state hashes and city/unit/group counts over every measured turn. No AI score,
-search-depth, RNG-order, or path approximation was traded for speed.
+Three independent no-profiler runs measured **143.0, 143.7, and 146.0
+ms/turn**. The immediate reverse control measured **147.7, 148.3, and 149.0
+ms/turn**. Three trace runs reproduced the canonical
+baseline's exact post-turn state fingerprints, city/unit/group counts, RNG
+hashes, and RNG call counts on turns 111-113. No AI score, search depth, RNG
+order, or path approximation was traded for speed.
 
 ### What is running now
 
 - `MNAI_OPT_CONTIGUOUS_TURN_UPDATES` removes safe-to-skip engine round trips
   while still yielding for missions, combat, human input, multiplayer,
   WorldBuilder, game over, and a fixed safety cap.
+- `MNAI_OPT_HELL_TERRAIN_CPP_SERVICE` runs the unchanged map-index-ordered Hell
+  Terrain state machine behind one narrow Python-to-DLL call instead of making
+  thousands of Python/C++ boundary crossings each turn.
+- `MNAI_OPT_BLIZZARDS_CPP_SERVICE` does the same for Blizzard movement,
+  spawning, expiry, and temporary-terrain effects while retaining every live
+  map mutation and random call.
 - The original `More Naval AI.app` remains the untouched control; experiments
   and the playable optimized DLL live only in `More Naval AI Fast.app`.
 - Numeric roadmap Gates A-D—400, 300, 212.2, and 169.7 ms/turn—are complete.
@@ -48,16 +59,21 @@ search-depth, RNG-order, or path approximation was traded for speed.
 
 ### Where the remaining time hides
 
-`ReleaseFastTrace` accounts for about 168.5 ms/turn of current CPU work:
+`ReleaseFastTrace` now accounts for **147.0 ms/turn** of current CPU work. The
+largest exclusive phases are:
 
 | Exclusive phase | ms/turn |
 | --- | ---: |
-| Global end-turn work | 48.1 |
-| Player unit turns | 19.3 |
-| Other player-turn work | 14.5 |
-| Path generation | 13.1 |
-| City build planning | 13.0 |
-| City turns | 11.7 |
+| Engine/global turn work | 24.496 |
+| Player-turn core | 12.895 |
+| Path generation | 12.653 |
+| City build planning | 12.317 |
+| Player unit pre-turn work | 11.495 |
+| City plot scoring | 10.609 |
+| Unit AI update | 8.252 |
+| Map turn | 8.251 |
+| City production | 6.699 |
+| Unit dispatch | 6.330 |
 
 That makes Gate E a CPU-work problem, not a callback-wait problem. The next
 useful candidates should attack these shared services while preserving the
@@ -71,12 +87,24 @@ guards and exact behavior that made the large scheduler win safe.
 <details>
 <summary>Build fingerprints and benchmark evidence</summary>
 
-- Accepted batch:
-  `candidate-contiguous-turn-updates-releaseverify-batch-20260710-211556`
+- Accepted no-profiler batch:
+  `blizzards-cpp-service-releaseverify-batch-20260711-020550`
+- Immediate Blizzard reverse control:
+  `post-blizzards-cpp-control-releaseverify-batch-20260711-020826`
+- Accepted Blizzard trace batch:
+  `blizzards-cpp-service-trace-batch-20260711-015950`
+- Isolated Hell candidate batch:
+  `hell-terrain-cpp-service-releaseverify-batch-20260711-011658`
+- Immediate reverse control:
+  `post-hell-terrain-cpp-control-releaseverify-batch-20260711-011933`
+- Accepted trace batch:
+  `hell-terrain-cpp-service-trace-batch-20260711-011056`
 - Player `ReleaseFast` DLL SHA256:
-  `9cbfb4cc162bd145d1533e1c63fd17ace94524cd11a3e0a090099eaf6ad82e1d`
+  `04f40577bc8bdb02873b2d39e731a4d37da82d096b57caddc9e0100854c64715`
 - Wrapper `CvGameUtils.py` SHA256:
-  `587b1887ee587c0990754cea7e0bf8c500414db642fbf5346a67b516e0f31a3c`
+  `7204523a3d7917b8931bd711587c5617de91fa3f147933452b2be97474cd6544`
+- Wrapper `MNAIFastTurnServices.py` SHA256:
+  `5786939b0bce18cb76c469bea2086924ad61315013bb13d588ac337d5ef7b2ef`
 - Control DLL SHA256:
   `11d16cd60f5f7973dfc28aff18d95f6caab2041cd001438f05da7e2dcf4a9ab6`
 
@@ -99,7 +127,14 @@ at different points in the accepted stack.
 
 | Optimization | What it changes | Measured benefit |
 | --- | --- | --- |
-| `MNAI_OPT_CONTIGUOUS_TURN_UPDATES` | Runs the next complete logical update slice immediately when single-player AI can progress and no mission, combat, or human input requires an engine frame. It yields for busy state, multiplayer, WorldBuilder, game over, and a 256-slice safety cap. | Matching release trace fell **582.0 → 170.7 ms/turn** (-70.7%), with callback-gap time **412.8 → 0 ms/turn** and identical state hashes. The no-profiler median is **163.3 ms/turn**, an 80.8% reduction from the original 848.7 ms baseline. |
+| `MNAI_OPT_CONTIGUOUS_TURN_UPDATES` | Runs the next complete logical update slice immediately when single-player AI can progress and no mission, combat, or human input requires an engine frame. It yields for busy state, multiplayer, WorldBuilder, game over, and a 256-slice safety cap. | Matching release trace fell **582.0 → 170.7 ms/turn** (-70.7%), with callback-gap time **412.8 → 0 ms/turn** and identical state hashes. That candidate's no-profiler median was **163.3 ms/turn**, an 80.8% reduction from the original 848.7 ms baseline. |
+
+### World and Python turn services
+
+| Optimization | What it changes | Measured benefit |
+| --- | --- | --- |
+| `MNAI_OPT_HELL_TERRAIN_CPP_SERVICE` | Ports `CustomFunctions.doHellTerrain` exactly into a map-index-ordered C++ service reached through one narrow `CyMap` binding. It preserves the original cached plot values, live ordered neighbor updates, conversions, event trigger, historical `iCount` reuse, and every RNG label/call. | Paired no-profiler median **154.3 → 148.0 ms/turn** (-6.3 ms, -4.1%). In the trace build, `game_begin_event` fell **9.546 → 4.203 ms/turn** (-56.0%) and the complete turn fell **156.3 → 152.3 ms**, with identical state and RNG transcripts. |
+| `MNAI_OPT_BLIZZARDS_CPP_SERVICE` | Ports `Blizzards.doBlizzardTurn` behind one narrow `CyMap` call. It preserves live map-index traversal, wrapped movement coordinates, direction/spawn/kill thresholds, temporary terrain, Deepening behavior, the original numeric owner/civilization comparison, and every RNG label/call. | Paired no-profiler median **148.3 → 143.7 ms/turn** (-4.6 ms, -3.1%). `game_begin_event` fell **4.203 → 0.946 ms/turn** (-77.5%); accounted trace time fell **150.3 → 147.0 ms/turn**, with identical state and RNG transcripts. |
 
 ### City, economy, and player evaluation
 
@@ -143,8 +178,9 @@ assigned to any one early row.
   tiny helpers in the legacy profile build. It reduces measurement overhead;
   it is not enabled in the player DLL and is not a gameplay optimization.
 - `ReleaseFastTrace` adds fixed enum-indexed exclusive phase timing, scheduler
-  snapshots, and deterministic state fingerprints without the custom
-  profiler's map-based registration overhead.
+  snapshots, deterministic state fingerprints, and per-turn RNG transcript
+  hashes/call counts without the custom profiler's map-based registration
+  overhead.
 - `ProfileFast` retains detailed path, city, worker, explore, unit-dispatch,
   player-turn, and city-turn attribution markers for selecting future work.
 
@@ -508,15 +544,23 @@ repository.
 ```text
 Baseline batch: profiling/autoverify/baseline-m3-batch-20260703-231157
 Baseline median: 848.7 ms/turn
-Best recorded no-profiler batch: profiling/autoverify/candidate-contiguous-turn-updates-releaseverify-batch-20260710-211556
-Best recorded no-profiler median: 163.3 ms/turn
-ReleaseFastVerify runs: 163.3, 162.3, 172.0 ms/turn
-Delta from original baseline: -685.4 ms/turn / -80.8%
+Best recorded no-profiler batch: profiling/autoverify/blizzards-cpp-service-releaseverify-batch-20260711-020550
+Best recorded no-profiler median: 143.7 ms/turn
+ReleaseFastVerify runs: 143.0, 143.7, 146.0 ms/turn
+Immediate Blizzard reverse-control median: 148.3 ms/turn
+Isolated Hell candidate median: 148.0 ms/turn
+Immediate reverse-control median: 154.3 ms/turn
+Delta from original baseline: -705.0 ms/turn / -83.1%
 Matching ReleaseFastTrace baseline: 582.0 ms/turn
 Matching ReleaseFastTrace candidate: 170.7 ms/turn
 Matching trace delta: -411.3 ms/turn / -70.7%
-Installed player ReleaseFast DLL SHA256: 9cbfb4cc162bd145d1533e1c63fd17ace94524cd11a3e0a090099eaf6ad82e1d
-Installed fast-wrapper CvGameUtils.py SHA256: 587b1887ee587c0990754cea7e0bf8c500414db642fbf5346a67b516e0f31a3c
+Latest CPU trace control/candidate: 156.3 -> 152.3 ms/turn
+Latest begin-event control/candidate: 9.546 -> 4.203 ms/turn
+Latest Blizzard trace control/candidate: 152.3 -> 149.0 ms/turn
+Latest Blizzard begin-event control/candidate: 4.203 -> 0.946 ms/turn
+Installed player ReleaseFast DLL SHA256: 04f40577bc8bdb02873b2d39e731a4d37da82d096b57caddc9e0100854c64715
+Installed fast-wrapper CvGameUtils.py SHA256: 7204523a3d7917b8931bd711587c5617de91fa3f147933452b2be97474cd6544
+Installed MNAIFastTurnServices.py SHA256: ceb8c58a8be310f0648eef54f66a14bceaf26d773e83ad426fda629eb29ad28a
 Note: equivalent VC++ 2003/Wine rebuilds are not byte-stable; use benchmark
 batch paths and source flags as the performance evidence.
 ```
@@ -525,6 +569,50 @@ Validation gates passed for the accepted trace and release batches: three unatte
 `PythonErr.log` was empty, `CivilizationIV.ini` was restored, transient
 `AutoVerify.ini` was removed, no `More Naval AI Fast.app` Wine process
 remained, and the original `More Naval AI.app` DLL hash was unchanged.
+
+`MNAI_OPT_BLIZZARDS_CPP_SERVICE` is the newest accepted service. It ports the
+complete live Blizzard map loop behind `CyMap().mnaiDoBlizzardTurn()` while
+preserving map order, wrapped movement coordinates, creation/expiry rules,
+temporary terrain, Deepening checks, random labels/order, and the original
+numeric owner/civilization comparison in the kill branch. Trace batch
+`blizzards-cpp-service-trace-batch-20260711-015950` matched every canonical
+state and RNG value while `game_begin_event` fell 4.203 → 0.946 ms/turn and
+accounted work fell 150.3 → 147.0 ms/turn. No-profiler batch
+`blizzards-cpp-service-releaseverify-batch-20260711-020550` measured 143.7
+ms/turn (143.0, 143.7, 146.0) versus immediate reverse control
+`post-blizzards-cpp-control-releaseverify-batch-20260711-020826` at 148.3
+ms/turn (147.7, 148.3, 149.0), a paired 4.6 ms/turn / 3.1% gain.
+
+The latest accepted improvement, `MNAI_OPT_HELL_TERRAIN_CPP_SERVICE`, replaces
+the Python implementation's per-plot and per-neighbor Python/C++ boundary
+traffic with one narrow `CyMap().mnaiDoHellTerrain()` call. The port deliberately
+retains the original map-index traversal, cached-at-loop-entry plot values,
+live coordinate-ordered 3×3 counter propagation, resource/feature/improvement
+conversions, volcano trigger, RNG labels/order, and even the historical reuse
+of `iCount` after Snake Pillar conversion. Trace batch
+`hell-terrain-cpp-service-trace-batch-20260711-011056` measured 152.3 ms/turn
+and 150.3 accounted ms/turn versus paired flag-off trace
+`post-python-plot-service-control-trace-batch-20260711-005125` at 156.3 and
+154.2 ms/turn. Its `game_begin_event` phase fell 9.546 → 4.203 ms/turn.
+Every candidate run matched the canonical turn-111/112/113 state fingerprints
+and RNG transcript hashes/call counts. The no-profiler candidate then measured
+148.0 ms/turn versus an immediate reverse control at 154.3 ms/turn, a paired
+6.3 ms/turn / 4.1% win. After removing exact-but-rejected loop hoists and
+formatting residue, the clean accepted stack was rebuilt and reconfirmed at
+148.7 ms/turn (148.3, 148.7, 149.7) in
+`hell-terrain-cpp-clean-source-releaseverify-batch-20260711-014444`.
+
+Three exact candidates were removed during the same pass. A revealed-plot
+service for `AI_foundValue` regressed the paired no-profiler median
+160.7 → 164.0 ms/turn and left its 27 ms target loop unchanged. A
+feature-growth adjacency-first reorder moved only 153.0 → 152.7 ms/turn in a
+reverse comparison, below noise. A generic Python plot-state/neighborhood
+binding reduced trace-side begin-event time but produced identical paired
+no-profiler medians of 153.7 ms/turn, so the broad binding was removed in favor
+of the narrower Hell Terrain service. The earlier batch
+`candidate-found-value-revealed-service-releaseverify-batch-20260710-230146`
+was excluded from every decision because an unrelated background LLM workload
+was running during its 188.7, 256.0, and 294.3 ms/turn samples.
 
 The largest accepted improvement is `MNAI_OPT_CONTIGUOUS_TURN_UPDATES`. A
 fixed-cost release trace showed that 412.8 ms/turn—71% of the measured
@@ -560,8 +648,10 @@ attribution found 55,440 movement rejects versus only 1,528 danger rejects.
 The release candidate measured 565.7 ms/turn against a same-session clean
 570.7 ms/turn control (-5.0 ms / -0.9%); ProfileFast then reduced the danger
 band from 168,472 to 112,920 calls and `generatePath` from 164 to 149 ms.
-The historical pre-scheduler absolute best was 546.0 ms/turn; the accepted
-contiguous-update result above supersedes it at 163.3 ms/turn.
+The historical pre-scheduler absolute best was 546.0 ms/turn; contiguous turn
+updates superseded it at 163.3 ms/turn, and the later Hell Terrain service now
+superseded that result at 148.7 ms/turn. The Blizzard service now sets the
+current best at 143.7 ms/turn.
 
 Recent attribution/rejection: the ProfileFast city-growth sub-band batch
 `profiling/autoverify/profilefast-city-growth-subband-batch-20260710-001733`
